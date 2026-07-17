@@ -1,0 +1,161 @@
+{
+  "dataset_id": "Tizzzzy/FinChart-Bench",
+  "dataset_revision": "d3cea12aa1c5ccc5b5a891d28ce2a165a7ee45ff",
+  "split": "train",
+  "generated_at": "2026-07-17T07:41:18.744611+00:00",
+  "source_layout": {
+    "note": "Imagefolder chỉ có image+label. Câu hỏi ở TF/MC/QA_data.json, join bằng (label, basename) sau khi cắt _q<N>.",
+    "annotation_files": {
+      "TF_images": "TF_data.json",
+      "MC_images": "MC_data.json",
+      "QA_images": "QA_data.json"
+    },
+    "type_map": {
+      "TF_images": "true_false",
+      "MC_images": "multiple_choice",
+      "QA_images": "qa"
+    },
+    "n_questions_in_json": {
+      "TF_images": 2384,
+      "MC_images": 2350,
+      "QA_images": 2285
+    },
+    "n_images_in_dataset": 3545,
+    "n_joined": 7019,
+    "n_unmatched": {},
+    "n_mc_answer_normalized": 2,
+    "n_dropped": 0
+  },
+  "n_samples": 7019,
+  "n_unique_charts": 1202,
+  "n_images": 3545,
+  "by_question_type": {
+    "true_false": 2384,
+    "multiple_choice": 2350,
+    "qa": 2285
+  },
+  "by_chart_type": {
+    "Bar_with_num": 2870,
+    "Bar_with_line": 1795,
+    "Line": 869,
+    "Bar": 455,
+    "Line_with_num": 403,
+    "Pie_with_num": 299,
+    "Ring": 126,
+    "Pie": 54,
+    "unknown": 54,
+    "Horizontal_bar": 42,
+    "Histogram": 24,
+    "Area": 12,
+    "Line_with_scatter": 6,
+    "Bar_with_area": 6,
+    "Line_with_area": 4
+  },
+  "image_pixels": {
+    "min": 191777,
+    "p50": 655101,
+    "p95": 2188368,
+    "max": 7961117
+  },
+  "image_dims": {
+    "width": {
+      "min": 389,
+      "max": 3859
+    },
+    "height": {
+      "min": 329,
+      "max": 2163
+    }
+  },
+  "question_len": {
+    "p50": 80,
+    "p95": 123,
+    "max": 184
+  },
+  "samples_per_chart": {
+    "mean": 5.8394342762063225,
+    "max": 6
+  },
+  "majority_baseline": {
+    "multiple_choice": {
+      "majority_class": "C",
+      "majority_rate": 0.41617021276595745,
+      "uniform_rate": 0.25,
+      "distribution": {
+        "C": 978,
+        "B": 735,
+        "D": 333,
+        "A": 304
+      }
+    },
+    "true_false": {
+      "majority_class": "true",
+      "majority_rate": 0.5037751677852349,
+      "uniform_rate": 0.5,
+      "distribution": {
+        "true": 1201,
+        "false": 1183
+      }
+    }
+  },
+  "qa_ground_truth": {
+    "n": 2285,
+    "min": -792.0,
+    "max": 4200000000.0,
+    "median": 31.0,
+    "n_negative": 54,
+    "n_zero": 5,
+    "n_abs_lt_1": 159,
+    "n_abs_ge_1e6": 22
+  },
+  "vision_token_budget": {
+    "formula": "clip(pixels, min_pixels, max_pixels) / (28*28)",
+    "min_pixels": 200704,
+    "max_model_len": 8192,
+    "candidates": [
+      {
+        "max_pixels_tokens": 1280,
+        "max_pixels": 1003520,
+        "vision_p50": 835,
+        "vision_p95": 1280,
+        "vision_max": 1280,
+        "pct_downscaled": 0.261718193474854
+      },
+      {
+        "max_pixels_tokens": 1024,
+        "max_pixels": 802816,
+        "vision_p50": 835,
+        "vision_p95": 1024,
+        "vision_max": 1024,
+        "pct_downscaled": 0.36500926057843
+      },
+      {
+        "max_pixels_tokens": 768,
+        "max_pixels": 602112,
+        "vision_p50": 768,
+        "vision_p95": 768,
+        "vision_max": 768,
+        "pct_downscaled": 0.5579142327966947
+      },
+      {
+        "max_pixels_tokens": 512,
+        "max_pixels": 401408,
+        "vision_p50": 512,
+        "vision_p95": 512,
+        "vision_max": 512,
+        "pct_downscaled": 0.8827468300327682
+      }
+    ],
+    "chosen_max_pixels": 1003520,
+    "chosen_max_pixels_expr": "1280 * 28 * 28"
+  },
+  "eval_subset": {
+    "n": 305,
+    "n_charts": 52,
+    "by_question_type": {
+      "true_false": 104,
+      "qa": 101,
+      "multiple_choice": 100
+    }
+  }
+}
