@@ -1,13 +1,46 @@
-# CẢNH BÁO thứ tự: vLLM tự kéo về bản torch khớp với nó.
-# Đừng cài torch thủ công trước rồi mới cài vLLM — pip sẽ thay bản torch của bạn
-# và có thể lệch CUDA. Luôn để vllm đi đầu.
+# PIN CỨNG CẢ VERSION LẪN CUDA VARIANT. Đừng để `vllm>=x.y` — xem lý do bên dưới.
 #
-# Sau khi cài, chạy:
-#   python -c "import vllm, transformers; print(vllm.__version__, transformers.__version__)"
-# rồi PIN CỨNG hai version đó vào đây và vào Dockerfile Sprint 2.
-# Trên Colab: lấy version từ chính Colab, không phải từ máy local.
-vllm>=0.7.0
+# Sự cố 2026-07-17 trên Colab:
+#   `pip install vllm` -> vllm 0.25.1 (bản MẶC ĐỊNH trên PyPI = build CUDA 13)
+#   Colab có torch 2.11.0+cu128 -> ImportError: libcudart.so.13
+#   File libcudart.so.13 CÓ trên đĩa (nvidia/cu13/lib/), nhưng ghép vllm-cu13 với
+#   torch-cu128 là lệch ABI. Đừng chữa bằng LD_LIBRARY_PATH.
+#
+# Đã kiểm tra GitHub releases: từ v0.22.1 tới v0.25.1, mỗi bản chỉ có 2 wheel GPU —
+# mặc định (cu13) và +cu129. KHÔNG có cu128. Nên phải dời torch sang cu129.
+#
+# Công thức tên wheel trong docs vLLM ghi `manylinux_2_35` là SAI; thật ra là `manylinux_2_28`.
+# Luôn đối chiếu asset thật:
+#   curl -s https://api.github.com/repos/vllm-project/vllm/releases/tags/v<VER> | grep '"name"'
+
+# --- Cách cài (Colab / máy có CUDA 12.x) ---
+# BỎ -q: `-q` giấu mất lỗi giải phụ thuộc, cell xanh mà môi trường hỏng.
+#
+#   pip uninstall -y vllm
+#   pip install \
+#     https://github.com/vllm-project/vllm/releases/download/v0.25.1/vllm-0.25.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl \
+#     --extra-index-url https://download.pytorch.org/whl/cu129
+#
+# Rồi BẮT BUỘC restart runtime — torch cũ đã nằm trong process.
+#
+# Kiểm tra:
+#   python -c "import torch, vllm; print(torch.__version__, torch.version.cuda, vllm.__version__)"
+#   -> phải thấy cu129, KHÔNG phải cu128
+#
+# --- Sprint 2 ---
+# Container SageMaker do TA chọn base image, nên chọn base CUDA 12.9 rồi pin đúng
+# wheel dưới đây. Đó là lý do guide §2 bắt ghi lại version ngay từ T1.
+
+vllm @ https://github.com/vllm-project/vllm/releases/download/v0.25.1/vllm-0.25.1+cu129-cp38-abi3-manylinux_2_28_x86_64.whl
+--extra-index-url https://download.pytorch.org/whl/cu129
+
+# vllm tự kéo torch/torchvision/torchaudio khớp CUDA của nó từ index trên.
+# ĐỪNG cài torch thủ công trước — pip sẽ thay bản torch của bạn và lệch CUDA.
 transformers>=4.49.0
 qwen-vl-utils>=0.0.8
 accelerate>=1.0.0
-torch
+
+# Điền sau khi chạy T4 trên Colab, rồi pin vào Dockerfile Sprint 2:
+#   vllm         = 0.25.1+cu129
+#   transformers = <lấy từ Colab>
+#   torch        = <lấy từ Colab>

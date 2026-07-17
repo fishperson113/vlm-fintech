@@ -6,6 +6,10 @@ data/images/
 data/raw/
 data/predictions-*.jsonl
 !data/predictions-baseline.jsonl
+# Đa model: mỗi model một file, predictions-baseline-<model_version>.jsonl.
+# Không có dòng dưới thì pattern `data/predictions-*.jsonl` ở trên nuốt sạch chúng —
+# và S1-A3 (artifact bắt buộc) sẽ không bao giờ được commit.
+!data/predictions-baseline-*.jsonl
 models/
 .ipynb_checkpoints/
 *.tfstate
