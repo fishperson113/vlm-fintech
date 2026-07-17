@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/images/
+data/raw/
+data/predictions-*.jsonl
+!data/predictions-baseline.jsonl
+models/
+.ipynb_checkpoints/
+*.tfstate
+*.tfstate.*
+.terraform/
+.pytest_cache/
+*.egg-info/

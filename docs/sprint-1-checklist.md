@@ -17,24 +17,25 @@
 | S1-A5 | `docs/architecture-v1.md` | T6 | ⬜ |
 | S1-A6 | `docs/adr/001-sagemaker-async.md` | T6 | ⬜ |
 | S1-A7 | `schemas/inference-contract.json` | T7 | ⬜ |
-| S1-A8 | `finchart/` (Python package) | T3 | ⬜ |
+| S1-A8 | `finchart/` (Python package) | T3 | ✅ 59 test xanh |
 
-**1/8.** Ngoài ra Sprint 1 đã sinh thêm `data/samples.jsonl` — không có trong guide nhưng T4 phụ thuộc vào nó (xem §5).
+**2/8.** Ngoài ra Sprint 1 đã sinh thêm `data/samples.jsonl` — không có trong guide nhưng T4 phụ thuộc vào nó (xem §5).
 
 ---
 
-## 2. T1 — Môi trường và scaffolding ⬜
+## 2. T1 — Môi trường và scaffolding 🟡
 
-Gần như chưa làm. Chưa chặn gì cho tới khi bắt đầu T3, nhưng T3 **không thể** bắt đầu nếu thiếu.
+- [x] `git init`
+- [x] `.gitignore`
+- [x] `requirements-dev.txt`
+- [x] `requirements-gpu.txt` (kèm cảnh báo thứ tự vllm-trước-torch)
+- [x] `pyproject.toml` — `dependencies = []` có chủ ý, xem §4.1
+- [x] Thư mục: `finchart/`, `schemas/`, `tests/unit/`, `docs/adr/`
+- [ ] Ghi lại version `vllm` + `transformers` → pin cứng vào Dockerfile Sprint 2
 
-- [ ] `git init` — **repo hiện chưa phải git repo**, mọi thứ đang không được version
-- [ ] `.gitignore`
-- [ ] `requirements-dev.txt`
-- [ ] `requirements-gpu.txt`
-- [ ] Thư mục: `finchart/`, `schemas/`, `tests/unit/`, `docs/adr/`
-- [ ] Ghi lại version `vllm` + `transformers` → sẽ pin cứng vào Dockerfile Sprint 2
-
-Đã có: `data/`, `docs/`, `notebooks/`, `artifacts/`
+> Version vllm/transformers **lấy từ Colab ở T4**, không phải máy local — baseline chạy trên Colab
+> (guide §2.1 cho phép: nhánh "< 16GB VRAM → chạy baseline thật trên Colab").
+> Đó là lý do T1 còn 🟡: một dòng duy nhất, phải chờ T4.
 
 > **Ghi chú môi trường:** baseline chạy trên **Google Colab**, không phải local. Guide §2.1 cho phép
 > (nhánh "< 16GB VRAM → chạy baseline thật trên Colab"). Version vllm/transformers vì vậy phải lấy
@@ -81,12 +82,51 @@ kiểm chứng là **không đổi hành vi** (f-string render ra y hệt), nên
 
 ---
 
-## 4. T3 → T7 ⬜
+## 4. T3 — Module `finchart/` (S1-A8) ✅
+
+Nghiệm thu guide §4.6: `pytest tests/unit` xanh · notebook chỉ gọi module, không định nghĩa logic.
+
+- [x] `types.py` `config.py` `prompts.py` `parser.py` `metrics.py` `dataset.py` `engine.py`
+- [x] **59 test xanh** (`py -m pytest tests/unit -q`)
+- [x] Sai lệch #4 (prompt QA ép số trần) — đã làm, có test chứng minh hậu quả nếu không làm
+- [x] Sai lệch #6 (MC `choices` dict→list) — `dataset.py` xử lý, có test
+- [x] `dataset.load_samples()` đọc `samples.jsonl` → notebook 02 **không được join lại**
+- [ ] Sai lệch #5 (`QA_RELATIVE_TOLERANCE`) — hoãn tới T4 **có chủ ý**, xem §4.2
+
+### 4.1. Ràng buộc Lambda — đừng phá
+
+`finchart/__init__.py` **cố ý rỗng**, không re-export gì.
+
+Sprint 2 đóng gói `types.py` + `config.py` + `contract.py` vào Lambda layer chỉ có stdlib.
+Nếu ai thêm `from finchart.engine import VLMEngine` vào `__init__.py`, thì `import finchart.types`
+sẽ kéo theo PIL → torch → vLLM và Lambda layer vỡ.
+
+`tests/unit/test_dataset.py::test_import_khong_keo_theo_PIL` canh đúng việc này — nó chạy import
+trong môi trường giả lập không có PIL. Phá là đỏ ngay, không phải đợi tới Sprint 2 mới biết.
+
+Cùng lý do: `dataset.py` import PIL lazy, `engine.py` import vllm/transformers bên trong hàm.
+Nhờ vậy `import finchart.engine` chạy được ở máy không GPU.
+
+### 4.2. Vì sao hoãn #5 tới T4
+
+`QA_RELATIVE_TOLERANCE = 0.05` giữ nguyên như guide — **cố ý**, vì đổi bây giờ là đoán mò.
+
+Thay vào đó `metrics.py` có thêm 2 công cụ để T4 **quyết định bằng số liệu**:
+
+- `qa_tolerance_sweep()` — QA accuracy ở nhiều mức dung sai. Đường cong dốc = ta chấm quá chặt
+  (guide §5.2: "QA accuracy thấp nhưng raw output hợp lý = lỗi so sánh"). Phẳng = model sai thật.
+- `answer_distribution()` — phân bố đáp án model **trả ra**, để bắt thiên kiến vị trí (§6 #7).
+
+`score()` cũng báo thêm `lift_over_majority` cho mỗi nhóm. Đây mới là con số cần đọc, không phải
+accuracy trần.
+
+---
+
+## 5. T4 → T7 ⬜
 
 | Task | Artifact | Phụ thuộc |
 |---|---|---|
-| **T3** module `finchart/` + unit test | S1-A8 | Cần T1 scaffolding. Có 4 sai lệch bắt buộc so với guide (§6) |
-| **T4** baseline inference | S1-A2, S1-A3 | Cần T3 + GPU Colab |
+| **T4** baseline inference | S1-A2, S1-A3 | Cần GPU Colab. `finchart/` đã sẵn sàng |
 | **T5** model feasibility | S1-A4 | Cần T4 + **quota AWS** (§7) |
 | **T6** architecture + ADR | S1-A5, S1-A6 | Độc lập — làm song song được |
 | **T7** inference contract | S1-A7 | Độc lập — làm song song được |

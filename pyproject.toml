@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finchart"
+version = "0.1.0"
+description = "Shared logic cho FinChart VLM inference — dùng chung notebook (S1), container SageMaker (S2) và Lambda (S2)"
+requires-python = ">=3.10"
+dependencies = []
+
+# CỐ Ý để dependencies rỗng. Xem finchart/__init__.py:
+#   - types.py, config.py, contract.py phải chạy được trong Lambda runtime trần (chỉ stdlib)
+#   - PIL chỉ cần cho dataset.image_sha256 và engine.py -> import lazy
+#   - vllm/transformers chỉ cần cho engine.VLMEngine -> import trong __init__ của class
+# Cài kèm qua requirements-dev.txt / requirements-gpu.txt tuỳ nơi chạy.
+
+[tool.setuptools]
+packages = ["finchart"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

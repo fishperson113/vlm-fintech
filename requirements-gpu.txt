@@ -1,0 +1,13 @@
+# CẢNH BÁO thứ tự: vLLM tự kéo về bản torch khớp với nó.
+# Đừng cài torch thủ công trước rồi mới cài vLLM — pip sẽ thay bản torch của bạn
+# và có thể lệch CUDA. Luôn để vllm đi đầu.
+#
+# Sau khi cài, chạy:
+#   python -c "import vllm, transformers; print(vllm.__version__, transformers.__version__)"
+# rồi PIN CỨNG hai version đó vào đây và vào Dockerfile Sprint 2.
+# Trên Colab: lấy version từ chính Colab, không phải từ máy local.
+vllm>=0.7.0
+transformers>=4.49.0
+qwen-vl-utils>=0.0.8
+accelerate>=1.0.0
+torch
