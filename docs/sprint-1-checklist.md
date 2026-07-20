@@ -11,15 +11,16 @@
 | ID | File | Task | Trạng thái |
 |---|---|---|---|
 | S1-A1 | `notebooks/01_finchart_eda.ipynb` → `data/profile.json` | T2 | ✅ |
-| S1-A2 | `notebooks/02_vlm_baseline.ipynb` | T4 | ⬜ |
-| S1-A3 | `data/predictions-baseline.jsonl` | T4 | ⬜ |
-| S1-A4 | `docs/model-feasibility.md` | T5 | ⬜ |
+| S1-A2 | `notebooks/02_vlm_baseline.ipynb` | T4 | ✅ chạy 3B fp16 |
+| S1-A3 | `data/predictions-baseline-<run_key>.jsonl` | T4 | 🟡 có 3B **fp16**, thiếu bf16 |
+| S1-A4 | `docs/model-feasibility.md` | T5 | ✅ **ADJUST → 3B** |
 | S1-A5 | `docs/architecture-v1.md` | T6 | ⬜ |
 | S1-A6 | `docs/adr/001-sagemaker-async.md` | T6 | ⬜ |
+| — | `docs/adr/003-instance-selection.md` | T6 | 🟡 Proposed — chờ quota |
 | S1-A7 | `schemas/inference-contract.json` | T7 | ⬜ |
 | S1-A8 | `finchart/` (Python package) | T3 | ✅ 59 test xanh |
 
-**2/8.** Ngoài ra Sprint 1 đã sinh thêm `data/samples.jsonl` — không có trong guide nhưng T4 phụ thuộc vào nó (xem §5).
+**4/8.** Ngoài ra Sprint 1 đã sinh thêm `data/samples.jsonl` — không có trong guide nhưng T4 phụ thuộc vào nó (xem §5).
 
 ---
 
@@ -122,11 +123,79 @@ accuracy trần.
 
 ---
 
-## 5. T4 → T7 ⬜
+## 4.3. T4 — Kết quả lượt chạy đầu (3B · float16 · Tesla T4)
+
+`run_key = qwen2.5-vl-3b-instruct-float16` · 2026-07-17 · **305/305, 0 failed**
+
+| Nhóm | n | Accuracy | Mốc đoán bừa | **Lift** |
+|---|---|---|---|---|
+| multiple_choice | 100 | 76,0% | 41,6% | **+34,4%** |
+| true_false | 104 | 87,5% | 50,4% | **+37,1%** |
+| qa | 101 | 25,7% | 0% | +25,7% |
+| **Overall** | 305 | **63,3%** | | |
+
+**Model thật sự đọc biểu đồ, không đoán.** Bằng chứng mạnh nhất là phân bố đáp án, không phải accuracy:
+model trả `C` **37,0%** trong khi ground truth có C 41,6% (lệch lớn nhất 7,8%). Nếu bấm theo quán tính
+thì đã thấy C ở 60–80%. Đây là phép kiểm cổng guide §9 **không có**.
+
+| Chỉ số | Giá trị | Ngưỡng |
+|---|---|---|
+| `strict_parse_rate` | **100%** (305/305 `ok`) | ≥ 85% |
+| `job_completion_rate` | **100%** | ≥ 0,95 |
+| `finish_reason` | 100% `stop` | không câu nào bị cắt |
+| QA rò rỉ đơn vị | **0/101** | sai lệch #4 ăn trọn |
+| Prompt tokens p95 / max | 1.438 / 1.469 | < 6.000 |
+| Latency p50 / p95 | 359ms / 1.483ms | |
+| `load_seconds` | **422,6s** | phần lớn là `torch.compile` |
+| VRAM | 14.285 / 15.360 MB | = `gpu_memory_utilization` 0,9, **không** phải nhu cầu thật |
+
+### EDA dự báo trúng (trước khi load model)
+
+| | Bước 5 notebook 01 dự báo | Đo thật |
+|---|---|---|
+| Prompt tokens tệ nhất | ~1.786 | 1.469 (+256 output = 1.725) |
+| Ảnh bị co @1280 | 26,2% | 28,9% |
+
+### Ba câu hỏi treo từ EDA — đã đóng
+
+- **`max_pixels` có làm hỏng ảnh lớn?** Không. Ảnh bị co 64,8% vs ảnh nguyên 62,7% (**+2,1%**).
+  → **Chốt `1280*28*28`, không nâng, không hạ.**
+- **Dung sai QA 5% có quá chặt?** Không. Nới **20 lần** (1% → 20%) chỉ được thêm 12,9 điểm
+  (20,8% → 33,7%). Đường cong **phẳng** = model sai thật, không phải lỗi so sánh.
+  → **Giữ `QA_RELATIVE_TOLERANCE = 0.05`.** Sai lệch #5 đóng.
+- **Prompt QA có ăn?** 0/101 rò rỉ đơn vị. → Sai lệch #4 xác nhận.
+
+### Đọc kết quả
+
+**3B đọc được xu hướng, không đọc được giá trị chính xác.** TF 87,5% và MC 76% là mạnh; QA 25,7%
+là yếu, và ta đã loại được cả hai giả thuyết "lỗi đo" (leak = 0, đường cong phẳng). QA đòi trích
+2 giá trị khỏi chart rồi làm phép trừ — 3B không kham nổi.
+
+→ **Luận cứ mạnh để chạy 7B.** Đây đúng là quyết định mà Go/No-Go hàng 10 đòi.
+
+### ⚠️ Đây KHÔNG phải baseline chính thức
+
+`dtype=float16` vì Colab cấp Tesla T4 (compute 7,5, không có bf16). Đích deploy là A10G bf16.
+Sprint 3 so "local vs cloud" sẽ không tách được "khác do pipeline" với "khác do độ chính xác số học".
+
+- [ ] Chạy lại **bf16 trên Ampere+** (Colab L4/A100 hoặc EC2 g5.2xlarge) → mới là S1-A3 của record
+- [ ] `sprint2-inputs-*-float16.json` **chỉ dùng nếu Sprint 2 deploy fp16** — hiện đã tự dán cảnh báo
+
+### Bug đã sửa: `invocation_timeout_seconds`
+
+Guide §12 bảo `latency p95 × 3` → với p95 = 1,5s ra **4 giây**. Nhưng `InvocationTimeoutSeconds`
+của SageMaker async tính **cả thời gian nằm hàng đợi**, mặc định AWS là 900s. Với scale-to-zero,
+cold start 5–10 phút → **mọi request hết hạn trước khi container kịp dậy**.
+
+Công thức mới: `max(900, load_seconds*3 + 600 + p95*3)` → **1.872s**. Ràng buộc bắt buộc:
+`invocation_timeout (1872) >= health_check_timeout (1867)`.
+
+---
+
+## 5. T5 → T7 ⬜
 
 | Task | Artifact | Phụ thuộc |
 |---|---|---|
-| **T4** baseline inference | S1-A2, S1-A3 | Cần GPU Colab. `finchart/` đã sẵn sàng |
 | **T5** model feasibility | S1-A4 | Cần T4 + **quota AWS** (§7) |
 | **T6** architecture + ADR | S1-A5, S1-A6 | Độc lập — làm song song được |
 | **T7** inference contract | S1-A7 | Độc lập — làm song song được |
@@ -196,20 +265,28 @@ Phát hiện muộn = cả Sprint 2 đứng hình.
 
 ## 8. Cổng Go/No-Go cuối Sprint 1
 
-| # | Điều kiện | Ngưỡng | |
-|---|---|---|---|
-| 1 | Model chạy trên eval subset | ≥ 200 sample | ⬜ |
-| 2 | Job completion rate | ≥ 0,95 | ⬜ |
-| 3 | Strict parse rate | ≥ 0,85 | ⬜ |
-| 4 | Accuracy theo từng nhóm câu hỏi | có | ⬜ |
-| 5 | Prompt tokens p95 | < 6.000 | 🟡 dự báo pass — EDA cho tệ nhất ~1.786 |
-| 6 | VRAM peak | < 22GB | ⬜ chỉ đo được ở T4 |
-| 7 | `pytest tests/unit` | xanh | ⬜ |
-| 8 | Notebook không chứa logic | đúng | ⬜ |
-| 9 | Quota GPU SageMaker | ≥ 1, **đã duyệt** | ⛔ chưa bắt đầu |
-| 10 | Chốt đúng một model cho S2–S3 | đúng | ⬜ |
-| 11 | 7 artifact S1-A1..A7 | đủ | 🟡 1/7 |
-| **+** | **MC accuracy vượt rõ 41,6%** | *thêm mới, xem §6 #7* | ⬜ |
+Số dưới đây từ lượt **3B float16 trên T4** — xem §4.3 về vì sao nó chưa phải baseline chính thức.
+
+| # | Điều kiện | Ngưỡng | Thực tế | |
+|---|---|---|---|---|
+| 1 | Model chạy trên eval subset | ≥ 200 sample | **305** | ✅ |
+| 2 | Job completion rate | ≥ 0,95 | **1,00** | ✅ |
+| 3 | Strict parse rate | ≥ 0,85 | **1,00** | ✅ |
+| 4 | Accuracy theo từng nhóm câu hỏi | có | 3 nhóm | ✅ |
+| 5 | Prompt tokens p95 | < 6.000 | **1.438** | ✅ |
+| 6 | VRAM peak | < 22GB | 14,3GB trên T4 | 🟡 số của T4, không chuyển sang A10G |
+| 7 | `pytest tests/unit` | xanh | **77 test** | ✅ |
+| 8 | Notebook không chứa logic | đúng | chỉ gọi `finchart/` | ✅ |
+| 9 | Quota GPU SageMaker | ≥ 1, **đã duyệt** | — | ⛔ **chưa bắt đầu** |
+| 10 | Chốt đúng một model cho S2–S3 | đúng | — | ⬜ cần số 7B để quyết |
+| 11 | 7 artifact S1-A1..A7 | đủ | A1,A2,A3 | 🟡 3/7 |
+| **+** | **MC lift vượt mốc 41,6%** | *thêm mới, §6 #7* | **+34,4%** | ✅ |
+
+**9/12 xanh.** Ba cái còn lại đều là quyết định hoặc chờ AWS, không phải kỹ thuật:
+
+- **#9 quota** — chưa bắt đầu, và đây là dependency **dài nhất** sprint
+- **#10 chốt model** — 3B mạnh ở TF/MC nhưng yếu hẳn ở QA (25,7%). Cần số 7B mới quyết được
+- **#6 VRAM** — chỉ đo được thật trên card ~24GB
 
 ---
 
